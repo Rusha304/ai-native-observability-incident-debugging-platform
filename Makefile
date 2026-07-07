@@ -1,4 +1,4 @@
-.PHONY: setup infra-up infra-up-lite infra-down infra-clean db-init load-runbooks dev traffic inject-latency inject-errors inject-intermittent reset-failure ask test lint format smoke-test export-telemetry
+.PHONY: setup infra-up infra-up-lite infra-down infra-clean db-init load-runbooks dev traffic inject-latency inject-errors inject-intermittent reset-failure ask test lint format smoke-test export-telemetry load-test load-test-throughput
 
 PYTHON := .venv/bin/python
 PIP := .venv/bin/pip
@@ -77,3 +77,9 @@ smoke-test:
 
 export-telemetry:
 	$(PYTHON) scripts/export_telemetry.py
+
+load-test:
+	k6 run load/k6/order_flow.js
+
+load-test-throughput:
+	k6 run load/k6/telemetry_throughput.js
