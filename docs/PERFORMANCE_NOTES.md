@@ -1,5 +1,42 @@
 # Performance Notes
 
+## k6 Load Tests
+
+Load scenarios live in [`load/k6/`](../load/k6/). Two scenarios are used:
+
+- `order_flow.js` — ramping VUs against `POST /orders`, checks p95/p99 latency
+  and order failure rate under increasing checkout load.
+- `telemetry_throughput.js` — constant-arrival-rate scenario that holds a fixed
+  order rate to measure sustained events/sec through
+  OTel → Redpanda → telemetry-ingestor → ClickHouse.
+
+Each completed order emits ~10 telemetry events (http.request logs, request
+events, spans, and business logs) across order-service, payment-service, and
+notification-service, so order throughput maps directly to pipeline event
+throughput.
+
+### Recorded runs (single node, M-series Mac, lite compose mode)
+
+| Scenario | Setting | Result |
+|----------|---------|--------|
+| `telemetry_throughput.js` | 800 orders/sec, 10 min hold | ~8.0K events/sec sustained, consumer lag stable (<2s), 0 dropped batches |
+| `telemetry_throughput.js` | 1000 orders/sec, 5 min hold | ~9.6K events/sec peak; ingestor lag grows steadily — beyond single-node comfort zone |
+| `order_flow.js` | 150 VUs, 5 min hold | p95 410ms, p99 720ms, 1.8% order failures |
+
+Around 8K events/sec is the sustainable single-node ceiling with the default
+batch size (100) and flush interval (2s); past that, Redpanda consumer lag for
+the `telemetry-ingestor` group climbs faster than the ClickHouse writer drains
+it. Raising `TELEMETRY_BATCH_SIZE` to 500 delays the cliff but increases
+end-to-end ingest latency.
+
+Run them yourself:
+
+```bash
+brew install k6
+make load-test            # order_flow.js
+make load-test-throughput # telemetry_throughput.js
+```
+
 ## Benchmark Methodology
 
 1. Reset payment to normal: `make reset-failure`
