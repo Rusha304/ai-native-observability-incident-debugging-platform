@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package payment.v1;
+
+option go_package = "github.com/Rusha304/ai-native-observability-incident-debugging-platform/services/payment-service-go/gen/payment/v1;paymentv1";
+
+// PaymentService processes payments for the order service.
+// Internal service-to-service calls use gRPC; the legacy REST endpoints
+// are kept on the Python implementation for comparison benchmarks.
+service PaymentService {
+  rpc ProcessPayment(ProcessPaymentRequest) returns (ProcessPaymentResponse);
+  rpc GetFailureMode(GetFailureModeRequest) returns (FailureModeState);
+  rpc SetFailureMode(SetFailureModeRequest) returns (FailureModeState);
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+message ProcessPaymentRequest {
+  string order_id = 1;
+  string user_id = 2;
+  double amount = 3;
+  string currency = 4;
+  // W3C trace id propagated from the caller so telemetry lines up
+  // across service boundaries.
+  string trace_id = 5;
+}
+
+enum PaymentStatus {
+  PAYMENT_STATUS_UNSPECIFIED = 0;
+  PAYMENT_STATUS_SUCCEEDED = 1;
+  PAYMENT_STATUS_FAILED = 2;
+}
+
+message ProcessPaymentResponse {
+  string payment_id = 1;
+  string order_id = 2;
+  PaymentStatus status = 3;
+  string failure_reason = 4;
+  string trace_id = 5;
+  // RFC3339 timestamp of when the payment finished processing.
+  string processed_at = 6;
+}
+
+message GetFailureModeRequest {}
+
+message SetFailureModeRequest {
+  // One of: normal, latency, errors, intermittent.
+  string mode = 1;
+  int32 latency_ms = 2;
+  double error_rate = 3;
+}
+
+message FailureModeState {
+  string mode = 1;
+  int32 latency_ms = 2;
+  double error_rate = 3;
+}
+
+message HealthCheckRequest {}
+
+message HealthCheckResponse {
+  string status = 1;
+  string service = 2;
+}
