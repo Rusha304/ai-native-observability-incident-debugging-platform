@@ -35,7 +35,11 @@ class Settings(BaseSettings):
 
     otel_exporter_otlp_endpoint: str = "http://localhost:4317"
 
-    llm_provider: str = "local"
+    # "claude" enables Claude API root-cause suggestions (needs
+    # ANTHROPIC_API_KEY); "local" uses only the deterministic reasoner.
+    llm_provider: str = "claude"
+    anthropic_api_key: str = ""
+    claude_model: str = "claude-opus-4-8"
     openai_api_key: str = ""
     openai_base_url: str = ""
     ollama_base_url: str = "http://localhost:11434"

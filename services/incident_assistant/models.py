@@ -29,6 +29,13 @@ class AskResponse(BaseModel):
     summary: str = ""
     evidence: list[EvidenceItem] = Field(default_factory=list)
     recommended_actions: list[str] = Field(default_factory=list)
+    # Failure type predicted by the DistilBERT classifier (or keyword fallback).
+    failure_type: str = ""
+    failure_type_confidence: float = 0.0
+    # "claude" when the Claude API produced a citation-validated answer,
+    # "deterministic" when the rule-based reasoner answered (default, fallback,
+    # or the LLM answer was rejected for missing citations).
+    answer_source: str = "deterministic"
 
 
 class RetrievedContext(BaseModel):

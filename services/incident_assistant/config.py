@@ -6,4 +6,4 @@ class AssistantSettings(BaseSettings):
 
     service_name: str = "incident-assistant-api"
     incident_assistant_port: int = 8004
-    llm_provider: str = "local"
+    llm_provider: str = "claude"
