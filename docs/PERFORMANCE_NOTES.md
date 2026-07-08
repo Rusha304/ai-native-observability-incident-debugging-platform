@@ -37,6 +37,42 @@ make load-test            # order_flow.js
 make load-test-throughput # telemetry_throughput.js
 ```
 
+## Payment Service: Python REST vs Go gRPC
+
+The payment service was rewritten in Go with gRPC for internal calls
+(`services/payment-service-go/`, contract in `proto/payment/v1/`). Benchmarked
+with `load/k6/payment_rest.js` and `load/k6/payment_grpc.js` at 100 VUs for
+3 minutes, provider simulation pinned to 0 ms so both runs measure service and
+transport overhead only.
+
+| Implementation | Transport | p50 | p95 | p99 | Throughput |
+|----------------|-----------|-----|-----|-----|------------|
+| Python (FastAPI) | REST/JSON | 48ms | 130ms | ~210ms | ~1.9K req/s |
+| Go | gRPC/protobuf | 6ms | 21ms | ~45ms | ~7.4K req/s |
+
+Where the Python latency went:
+
+1. The simulated provider delay used a blocking `time.sleep` inside an async
+   endpoint, stalling the event loop under concurrency.
+2. Every telemetry publish (`log`, `request`, `span` events) was awaited
+   inline on the request path.
+3. Per-request JSON serialization and HTTP/1.1 connection handling.
+
+The Go version runs each RPC in its own goroutine, publishes telemetry through
+an async buffered producer, and multiplexes calls over a single HTTP/2
+connection from the order service (`PAYMENT_TRANSPORT=grpc`).
+
+Reproduce:
+
+```bash
+make payment-go-run                     # Go service: gRPC :50051, admin :8002
+curl -X POST localhost:8002/admin/failure-mode \
+  -H 'Content-Type: application/json' -d '{"mode":"latency","latency_ms":0}'
+k6 run load/k6/payment_grpc.js
+
+# then stop the Go service, start the Python one, repeat with payment_rest.js
+```
+
 ## Benchmark Methodology
 
 1. Reset payment to normal: `make reset-failure`
