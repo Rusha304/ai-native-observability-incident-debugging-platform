@@ -1,10 +1,10 @@
-# AI-Native Observability + Incident Debugging Platform
+# Observability & Incident Debugging Platform
 
-A local-first observability and incident debugging platform for distributed FastAPI microservices.
+A local-first observability and incident debugging platform for distributed microservices, built with Go, Python, PyTorch, OpenTelemetry, ClickHouse, Qdrant, and the Claude API.
 
-The project simulates an order-processing system, captures telemetry from multiple services, stores logs and request events in ClickHouse, exposes metrics through Prometheus and Grafana, detects anomalies, and provides an evidence-backed incident assistant for debugging service failures.
+The project simulates an order-processing system: three OpenTelemetry-instrumented FastAPI microservices stream traces, logs, and metrics through Redpanda into ClickHouse (~8K events/sec sustained in single-node k6 load tests), the payment service is rewritten in Go with gRPC for internal calls (p99 ~210ms → ~45ms vs the original Python REST version), an Isolation Forest model detects anomalies (chosen over z-score and Prophet on precision/recall, experiments tracked in MLflow), and a RAG incident assistant — DistilBERT failure-type classifier, Qdrant retrieval over runbooks and error logs, Claude API root-cause suggestions with mandatory evidence citations — helps debug failures.
 
-Designed for Apple Silicon Mac development with local Python services and Docker Compose infrastructure.
+Designed for Apple Silicon Mac development with local services and Docker Compose infrastructure.
 
 ---
 
@@ -14,8 +14,8 @@ This project demonstrates a complete local observability pipeline:
 
 ```mermaid
 flowchart LR
-    Traffic[Traffic Generator] --> Order[order-service]
-    Order --> Payment[payment-service]
+    Traffic[Traffic Generator / k6] --> Order[order-service]
+    Order -->|gRPC| Payment[payment-service Go]
     Order --> Notify[notification-service]
 
     Order --> Kafka[Redpanda]
@@ -25,9 +25,11 @@ flowchart LR
     Kafka --> Ingestor[telemetry-ingestor]
     Ingestor --> CH[ClickHouse]
 
-    Detector[anomaly-detector] --> CH
+    Detector[anomaly-detector<br/>Isolation Forest + rules] --> CH
     Assistant[incident-assistant] --> CH
-    Assistant --> Qdrant[Qdrant Runbooks]
+    Assistant --> Qdrant[Qdrant<br/>runbooks + error logs]
+    Assistant --> Classifier[DistilBERT classifier]
+    Assistant --> Claude[Claude API]
 
     Order --> Prom[Prometheus]
     Payment --> Prom
@@ -40,14 +42,12 @@ flowchart LR
 
 The platform includes:
 
-* Distributed FastAPI services
-* Structured JSON telemetry
-* Kafka-compatible event streaming with Redpanda
-* ClickHouse-backed log, request, span, and anomaly storage
-* Prometheus metrics
-* Grafana dashboards
-* Qdrant-backed runbook retrieval
-* Deterministic incident reasoning without required external API keys
+* Three OpenTelemetry-instrumented FastAPI services streaming traces, logs, and metrics through Redpanda into ClickHouse
+* A Go rewrite of the payment service with gRPC for internal calls ([benchmarks](docs/PERFORMANCE_NOTES.md))
+* k6 load tests sustaining ~8K events/sec through the pipeline on a single node
+* Isolation Forest anomaly detection, shipped after an offline comparison against z-score and Prophet ([results](docs/ANOMALY_DETECTOR_COMPARISON.md), tracked in MLflow)
+* A RAG incident assistant: fine-tuned DistilBERT incident classifier, Qdrant retrieval over runbooks and error logs, Claude API root-cause suggestions with a citation guard that rejects unevidenced answers
+* Prometheus metrics and Grafana dashboards
 * Failure injection for local incident simulation
 
 ---
@@ -56,10 +56,11 @@ The platform includes:
 
 | Service                  |   Port | Description                                                                        |
 | ------------------------ | -----: | ---------------------------------------------------------------------------------- |
-| `order-service`          | `8001` | Accepts order requests and coordinates payment and notification calls              |
-| `payment-service`        | `8002` | Simulates payment processing and configurable failure modes                        |
+| `order-service`          | `8001` | Accepts order requests and coordinates payment (gRPC) and notification calls       |
+| `payment-service` (Go)   | `50051` gRPC, `8002` HTTP | Payment processing over gRPC; HTTP for health/metrics/failure-mode admin |
+| `payment-service` (Python) | `8002` | Original REST implementation, kept for the gRPC-vs-REST benchmark and as fallback |
 | `notification-service`   | `8003` | Simulates downstream notification delivery                                         |
-| `incident-assistant-api` | `8004` | Answers debugging questions using logs, anomalies, traces, and runbooks            |
+| `incident-assistant-api` | `8004` | RAG assistant: classifies incidents, retrieves evidence, suggests root causes      |
 | `streamlit-dashboard`    | `8501` | Local dashboard for demo controls, recent logs, anomalies, and assistant responses |
 
 ---
@@ -82,18 +83,23 @@ The platform includes:
 
 | Layer               | Technology                                           |
 | ------------------- | ---------------------------------------------------- |
-| API services        | FastAPI, Uvicorn                                     |
+| API services        | FastAPI, Uvicorn (Python); Go 1.23 (payment service) |
+| Internal RPC        | gRPC, Protocol Buffers                               |
 | HTTP client         | httpx                                                |
 | Configuration       | Pydantic Settings, python-dotenv                     |
 | Logging             | structlog, JSON logs                                 |
-| Metrics             | prometheus-client, prometheus-fastapi-instrumentator |
+| Metrics             | prometheus-client, prometheus-fastapi-instrumentator, client_golang |
 | Telemetry           | OpenTelemetry                                        |
-| Streaming           | Redpanda, aiokafka                                   |
+| Streaming           | Redpanda, aiokafka, franz-go                         |
 | Storage             | ClickHouse                                           |
+| Anomaly detection   | scikit-learn (Isolation Forest), Prophet, MLflow     |
+| Incident classifier | PyTorch, Transformers (fine-tuned DistilBERT)        |
+| Root-cause LLM      | Claude API (Anthropic SDK)                           |
 | Dashboards          | Prometheus, Grafana                                  |
-| Vector search       | Qdrant                                               |
+| Vector search       | Qdrant (runbooks + error logs)                       |
+| Load testing        | k6                                                   |
 | UI                  | Streamlit                                            |
-| Testing             | pytest, pytest-asyncio                               |
+| Testing             | pytest, pytest-asyncio, go test                      |
 | Local orchestration | Makefile, Docker Compose                             |
 
 ---
@@ -108,6 +114,9 @@ The platform includes:
 * Make
 * Git
 
+* Go 1.23+ (for the payment service)
+* k6 (optional, for load tests)
+
 ### Clone and install
 
 ```bash
@@ -116,6 +125,7 @@ cd ai-native-observability-incident-debugging-platform
 
 make setup
 source .venv/bin/activate
+make payment-go-build   # builds the Go payment service
 ```
 
 Or manually:
@@ -164,7 +174,7 @@ make dev
 This starts:
 
 * `order-service`
-* `payment-service`
+* `payment-service` (the Go gRPC binary when built, otherwise the Python REST version with `PAYMENT_TRANSPORT=http`)
 * `notification-service`
 * `telemetry-ingestor`
 * `anomaly-detector`
@@ -237,15 +247,26 @@ The failure injection endpoints are intended for local development and demo use 
 
 ---
 
-## Incident Assistant
+## Anomaly Detection
 
-The incident assistant uses a retrieval-first workflow:
+The anomaly worker combines rule-based checks (latency/error/failure-rate baselines) with an Isolation Forest model fit per cycle on each service's recent per-minute metrics. Isolation Forest was selected after comparing rolling z-score, Isolation Forest, and Prophet on injected failures (latency spikes, error bursts, intermittent faults) with experiments tracked in MLflow — see [docs/ANOMALY_DETECTOR_COMPARISON.md](docs/ANOMALY_DETECTOR_COMPARISON.md) and [`ml/anomaly/`](ml/anomaly/).
 
-1. Read recent anomalies from ClickHouse
-2. Retrieve relevant error logs
-3. Retrieve slow request/span events
-4. Retrieve matching runbooks from Qdrant
-5. Produce a structured root-cause hypothesis with supporting evidence
+```bash
+python ml/anomaly/evaluate.py    # reproduce the comparison, logs to MLflow
+mlflow ui                        # browse runs
+```
+
+---
+
+## Incident Assistant (RAG)
+
+The incident assistant answers debugging questions with a retrieval-augmented workflow:
+
+1. A fine-tuned DistilBERT classifier tags the incident by failure type (`latency_spike`, `error_burst`, `intermittent_fault`, `ingestion_lag`, `notification_backlog`); a keyword fallback covers fresh clones without the trained model
+2. Recent anomalies and slow requests/spans are read from ClickHouse
+3. Matching runbooks and error logs are retrieved from Qdrant by similarity to the question
+4. The numbered evidence is passed to the Claude API for a root-cause suggestion with inline citations (`[E1]`, `[E2]`, ...)
+5. **Answers without evidence citations are rejected** and the deterministic reasoner answers instead (`answer_source` tells you which path produced the answer)
 
 Example:
 
@@ -255,14 +276,21 @@ make ask QUESTION="Why are orders failing?"
 
 The assistant returns:
 
-* suspected root cause
-* affected services
-* severity
-* confidence score
+* predicted failure type + classifier confidence
+* suspected root cause (with evidence citations when Claude answered)
+* affected services, severity, confidence score
 * evidence records
 * recommended debugging actions
 
-The default assistant does not require an external LLM API key. Optional LLM providers can be configured through environment variables.
+Set `ANTHROPIC_API_KEY` in `.env` to enable Claude root-cause suggestions; without it the assistant runs fully locally on the deterministic reasoner.
+
+To train the incident classifier:
+
+```bash
+pip install -e ".[ml]"
+python ml/classifier/make_dataset.py
+python ml/classifier/train.py        # saves to ml/models/incident-classifier, tracked in MLflow
+```
 
 ---
 
@@ -365,11 +393,32 @@ Run linting:
 make lint
 ```
 
+Run Go tests:
+
+```bash
+make payment-go-test
+```
+
 Run end-to-end smoke test:
 
 ```bash
 make smoke-test
 ```
+
+---
+
+## Load Testing
+
+k6 scenarios live in [`load/k6/`](load/k6/):
+
+```bash
+make load-test              # order flow, ramping VUs, p95/p99 thresholds
+make load-test-throughput   # constant arrival rate, sustained events/sec
+k6 run load/k6/payment_grpc.js   # gRPC vs REST payment benchmark
+k6 run load/k6/payment_rest.js
+```
+
+Recorded results — ~8K events/sec sustained through the pipeline on a single node, and the payment p99 comparison (Python REST ~210ms vs Go gRPC ~45ms) — are in [docs/PERFORMANCE_NOTES.md](docs/PERFORMANCE_NOTES.md).
 
 ---
 
@@ -382,14 +431,22 @@ make smoke-test
 │   ├── grafana/
 │   └── prometheus.yml
 ├── docs/
+├── load/
+│   └── k6/                  # load test scenarios
+├── ml/
+│   ├── anomaly/             # detector comparison experiments (MLflow)
+│   └── classifier/          # DistilBERT incident classifier
 ├── obs_platform/
+├── proto/
+│   └── payment/v1/          # gRPC contract
 ├── runbooks/
 ├── scripts/
 ├── services/
 │   ├── incident_assistant/
 │   ├── notification_service/
 │   ├── order_service/
-│   └── payment_service/
+│   ├── payment_service/     # original Python REST implementation
+│   └── payment-service-go/  # Go gRPC rewrite
 ├── streamlit_app/
 ├── tests/
 ├── workers/
@@ -413,7 +470,8 @@ Additional documentation is available in the `docs/` directory:
 * [`LEARNING_GUIDE.md`](docs/LEARNING_GUIDE.md)
 * [`SYSTEM_DESIGN.md`](docs/SYSTEM_DESIGN.md)
 * [`OPERATIONS_DEMO.md`](docs/OPERATIONS_DEMO.md)
-* [`PERFORMANCE_NOTES.md`](docs/PERFORMANCE_NOTES.md)
+* [`PERFORMANCE_NOTES.md`](docs/PERFORMANCE_NOTES.md) — k6 load tests, gRPC vs REST benchmark
+* [`ANOMALY_DETECTOR_COMPARISON.md`](docs/ANOMALY_DETECTOR_COMPARISON.md) — z-score vs Isolation Forest vs Prophet
 * [`COLAB_EXPERIMENTS.md`](docs/COLAB_EXPERIMENTS.md)
 
 ---

@@ -2,11 +2,11 @@
 
 ## Service Architecture
 
-Three FastAPI microservices simulate order processing:
+Three microservices simulate order processing:
 
-1. **order-service** — orchestrates checkout, calls payment + notification
-2. **payment-service** — processes payments, supports failure injection
-3. **notification-service** — sends order confirmations
+1. **order-service** (FastAPI) — orchestrates checkout, calls payment over gRPC + notification over HTTP
+2. **payment-service** (Go, gRPC) — processes payments, supports failure injection; the original Python REST implementation is kept in `services/payment_service/` for benchmarking (`PAYMENT_TRANSPORT=http`)
+3. **notification-service** (FastAPI) — sends order confirmations
 
 Two Python workers:
 
@@ -57,16 +57,18 @@ Detectors run every 20 seconds:
 3. payment-service failure rate increase
 4. missing telemetry
 5. slow downstream spans
+6. Isolation Forest outlier scoring per service over per-minute p95/error-rate features, fit on the older portion of the lookback window each cycle (see `ANOMALY_DETECTOR_COMPARISON.md` for why Isolation Forest was chosen over z-score and Prophet)
 
-## Assistant Pipeline
+## Assistant Pipeline (RAG)
 
 1. Accept question + time window
-2. Query ClickHouse: anomalies, error logs, slow requests/spans
-3. Search Qdrant: relevant runbooks
-4. Apply deterministic rules (6 rules)
-5. Score confidence by evidence agreement
-6. Return structured JSON with evidence IDs
-7. Store Q&A in assistant_questions
+2. Classify the incident by failure type — fine-tuned DistilBERT (`ml/classifier/`), keyword fallback when no trained model is present
+3. Query ClickHouse: anomalies, error logs, slow requests/spans
+4. Index recent error logs into Qdrant; retrieve runbooks + error logs by similarity to the question
+5. Run the deterministic reasoner (6 rules) to build the evidence list and baseline answer
+6. Pass the numbered evidence [E1]..[En] to the Claude API for a root-cause suggestion with inline citations
+7. Citation guard: answers citing no evidence (or nonexistent ids) are rejected and the deterministic answer stands (`answer_source` records which path won)
+8. Return structured JSON with evidence IDs; store Q&A in assistant_questions
 
 ## Failure Injection
 
