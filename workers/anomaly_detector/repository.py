@@ -79,6 +79,25 @@ def get_slow_downstream_spans(minutes: int, threshold_ms: float = 1000) -> list[
     )
 
 
+def get_minute_metrics(service: str, minutes: int) -> list[dict[str, Any]]:
+    """Per-minute p95 latency and error rate, oldest first, for ML scoring."""
+    return query(
+        """
+        SELECT
+            toStartOfMinute(timestamp) AS minute,
+            quantile(0.95)(latency_ms) AS p95,
+            countIf(success = 0) / greatest(count(), 1) AS error_rate,
+            count() AS cnt
+        FROM request_events
+        WHERE service_name = {service:String}
+          AND timestamp >= now() - INTERVAL {mins:UInt32} MINUTE
+        GROUP BY minute
+        ORDER BY minute
+        """,
+        {"service": service, "mins": minutes},
+    )
+
+
 def insert_anomaly(record: dict[str, Any]) -> None:
     from obs_platform.storage.clickhouse import insert_rows
 
