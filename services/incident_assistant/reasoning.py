@@ -67,10 +67,13 @@ def _build_evidence(ctx: dict[str, list[dict]]) -> list[EvidenceItem]:
             timestamp=_ts(a.get("timestamp")),
         ))
 
-    for log in ctx.get("error_logs", [])[:5]:
+    # Prefer the Qdrant-matched logs (relevant to the question) over the raw
+    # recency-ordered ones; fall back when the index is unavailable.
+    log_pool = ctx.get("relevant_logs") or ctx.get("error_logs", [])
+    for log in log_pool[:5]:
         evidence.append(EvidenceItem(
             type="log",
-            id=str(log.get("id", "")),
+            id=str(log.get("log_id") or log.get("id", "")),
             service_name=str(log.get("service_name", "")),
             message=str(log.get("message") or log.get("event_name", "")),
             timestamp=_ts(log.get("timestamp")),

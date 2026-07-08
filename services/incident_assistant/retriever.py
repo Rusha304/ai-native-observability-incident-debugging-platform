@@ -4,6 +4,7 @@ from typing import Any
 
 from obs_platform.storage.clickhouse import query
 from obs_platform.utils.embeddings import embed_text
+from services.incident_assistant.log_index import index_error_logs, search_error_logs
 from services.incident_assistant.runbook_store import search_runbooks
 
 
@@ -60,9 +61,15 @@ def retrieve_context(question: str, time_window_minutes: int = 15) -> dict[str, 
 
     runbooks = search_runbooks(embed_text(question), limit=3)
 
+    # Keep the Qdrant error-log index fresh, then retrieve by relevance to the
+    # question rather than recency — that's what gets passed to the LLM.
+    index_error_logs(error_logs)
+    relevant_logs = search_error_logs(question, limit=8)
+
     return {
         "anomalies": anomalies,
         "error_logs": error_logs,
+        "relevant_logs": relevant_logs,
         "slow_requests": slow_requests,
         "slow_spans": slow_spans,
         "runbooks": runbooks,
