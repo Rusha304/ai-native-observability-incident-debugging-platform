@@ -1,4 +1,4 @@
-.PHONY: setup infra-up infra-up-lite infra-down infra-clean db-init load-runbooks dev traffic inject-latency inject-errors inject-intermittent reset-failure ask test lint format smoke-test export-telemetry load-test load-test-throughput
+.PHONY: setup infra-up infra-up-lite infra-down infra-clean db-init load-runbooks dev traffic inject-latency inject-errors inject-intermittent reset-failure ask test lint format smoke-test export-telemetry load-test load-test-throughput proto payment-go-build payment-go-run payment-go-test
 
 PYTHON := .venv/bin/python
 PIP := .venv/bin/pip
@@ -83,3 +83,24 @@ load-test:
 
 load-test-throughput:
 	k6 run load/k6/telemetry_throughput.js
+
+proto:
+	protoc -I proto \
+		--go_out=services/payment-service-go/gen --go_opt=paths=source_relative \
+		--go-grpc_out=services/payment-service-go/gen --go-grpc_opt=paths=source_relative \
+		proto/payment/v1/payment.proto
+	$(PYTHON) -m grpc_tools.protoc -I proto/payment/v1 \
+		--python_out=services/order_service/paymentpb \
+		--grpc_python_out=services/order_service/paymentpb \
+		payment.proto
+	sed -i '' 's/^import payment_pb2 as payment__pb2$$/from . import payment_pb2 as payment__pb2/' \
+		services/order_service/paymentpb/payment_pb2_grpc.py
+
+payment-go-build:
+	cd services/payment-service-go && go build -o bin/payment-service ./cmd/server
+
+payment-go-run: payment-go-build
+	./services/payment-service-go/bin/payment-service
+
+payment-go-test:
+	cd services/payment-service-go && go test ./...

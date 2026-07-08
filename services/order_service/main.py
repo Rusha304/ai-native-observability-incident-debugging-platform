@@ -15,7 +15,13 @@ from obs_platform.telemetry.middleware import ObservabilityMiddleware, emit_busi
 from obs_platform.telemetry.tracing import setup_tracing
 from obs_platform.utils.ids import new_id
 from obs_platform.utils.time import utc_now
-from services.order_service.client import call_notification, call_payment
+from services.order_service.client import (
+    PaymentCallError,
+    PaymentCallTimeout,
+    call_notification,
+    call_payment,
+    close_payment_channel,
+)
 from services.order_service.config import OrderSettings
 from services.order_service.models import CreateOrderRequest, OrderResponse
 
@@ -28,6 +34,7 @@ async def lifespan(app: FastAPI):
     setup_logging(settings.service_name)
     setup_tracing(settings.service_name)
     yield
+    await close_payment_channel()
     await close_producer()
 
 
@@ -72,7 +79,7 @@ async def create_order(req: CreateOrderRequest):
         payment_data, status_code = await call_payment(
             order_id, req.user_id, req.amount, req.currency, timeout
         )
-    except httpx.TimeoutException:
+    except PaymentCallTimeout:
         ORDER_FAILURE.labels(service=settings.service_name).inc()
         await emit_business_log(
             settings.service_name,
@@ -92,7 +99,7 @@ async def create_order(req: CreateOrderRequest):
         )
         _orders[order_id] = resp
         return resp
-    except httpx.HTTPError as exc:
+    except PaymentCallError as exc:
         ORDER_FAILURE.labels(service=settings.service_name).inc()
         await emit_business_log(
             settings.service_name,

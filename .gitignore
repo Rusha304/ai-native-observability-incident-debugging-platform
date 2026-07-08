@@ -22,3 +22,7 @@ node_modules/
 docker-data/
 tmp/
 .cache/
+services/payment-service-go/bin/
+mlruns/
+ml/models/
+

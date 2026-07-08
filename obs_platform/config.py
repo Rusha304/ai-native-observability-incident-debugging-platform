@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     payment_default_timeout_seconds: float = 5.0
     downstream_http_timeout_seconds: float = 5.0
 
+    # Payment service transport: "grpc" targets the Go payment service,
+    # "http" falls back to the original Python REST implementation.
+    payment_transport: str = "grpc"
+    payment_grpc_target: str = "localhost:50051"
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -15,9 +15,21 @@ from obs_platform.config import get_settings
 
 settings = get_settings()
 
+GO_PAYMENT_BIN = ROOT / "services" / "payment-service-go" / "bin" / "payment-service"
+
+# Prefer the Go gRPC payment service when its binary has been built
+# (make payment-go-build); otherwise fall back to the Python REST version
+# and tell the order service to use the HTTP transport.
+if os.environ.get("PAYMENT_TRANSPORT") == "http" or not GO_PAYMENT_BIN.exists():
+    PAYMENT_TRANSPORT = "http"
+    PAYMENT_SERVICE = ("payment-service", [sys.executable, "-m", "services.payment_service.main"])
+else:
+    PAYMENT_TRANSPORT = "grpc"
+    PAYMENT_SERVICE = ("payment-service-go", [str(GO_PAYMENT_BIN)])
+
 SERVICES = [
     ("order-service", [sys.executable, "-m", "services.order_service.main"]),
-    ("payment-service", [sys.executable, "-m", "services.payment_service.main"]),
+    PAYMENT_SERVICE,
     ("notification-service", [sys.executable, "-m", "services.notification_service.main"]),
     ("telemetry-ingestor", [sys.executable, "-m", "workers.telemetry_ingestor.main"]),
     ("anomaly-detector", [sys.executable, "-m", "workers.anomaly_detector.main"]),
@@ -50,10 +62,11 @@ def shutdown(*_):
 def main():
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT)
+    env["PAYMENT_TRANSPORT"] = PAYMENT_TRANSPORT
 
     print("Starting local services...")
     print(f"  Order Service:        {settings.order_service_url}")
-    print(f"  Payment Service:      {settings.payment_service_url}")
+    print(f"  Payment Service:      {settings.payment_service_url} ({PAYMENT_TRANSPORT})")
     print(f"  Notification Service: {settings.notification_service_url}")
     print(f"  Incident Assistant:   {settings.incident_assistant_url}")
     print(f"  Streamlit Dashboard:  http://localhost:{settings.streamlit_port}")
