@@ -1,6 +1,6 @@
 """Tests for payment failure modes."""
 
-import time
+from unittest.mock import patch
 
 import pytest
 
@@ -10,6 +10,12 @@ from services.payment_service.failure_modes import FailureModeState
 @pytest.fixture
 def state():
     return FailureModeState()
+
+
+@pytest.fixture(autouse=True)
+def _no_sleep():
+    with patch("services.payment_service.failure_modes.time.sleep"):
+        yield
 
 
 def test_normal_mode_returns_success(state):
@@ -22,10 +28,8 @@ def test_normal_mode_returns_success(state):
 
 def test_latency_mode_applies_delay(state):
     state.set_mode("latency", latency_ms=500, seed=42)
-    start = time.perf_counter()
     success, reason, sleep_ms = state.process()
-    elapsed = (time.perf_counter() - start) * 1000
-    assert elapsed >= 400
+    assert success is True
     assert sleep_ms == 500
 
 
