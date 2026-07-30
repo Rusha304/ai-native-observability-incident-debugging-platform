@@ -9,12 +9,17 @@ from typing import Any
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
 from obs_platform.telemetry.kafka_publisher import TOPIC_DEADLETTER
-from workers.telemetry_ingestor.clickhouse_writer import write_logs, write_requests, write_spans
+from workers.telemetry_ingestor.clickhouse_writer import (
+    write_logs,
+    write_metrics,
+    write_requests,
+    write_spans,
+)
 from workers.telemetry_ingestor.config import IngestorSettings
 
 logger = logging.getLogger(__name__)
 
-TOPICS = ["telemetry.logs", "telemetry.requests", "telemetry.spans"]
+TOPICS = ["telemetry.logs", "telemetry.requests", "telemetry.spans", "telemetry.metrics"]
 
 
 class TelemetryIngestor:
@@ -24,6 +29,7 @@ class TelemetryIngestor:
         self._log_buffer: list[dict[str, Any]] = []
         self._req_buffer: list[dict[str, Any]] = []
         self._span_buffer: list[dict[str, Any]] = []
+        self._metric_buffer: list[dict[str, Any]] = []
         self._consumer: AIOKafkaConsumer | None = None
         self._dl_producer: AIOKafkaProducer | None = None
 
@@ -80,8 +86,13 @@ class TelemetryIngestor:
             self._req_buffer.append(data)
         elif topic == "telemetry.spans":
             self._span_buffer.append(data)
+        elif topic == "telemetry.metrics":
+            self._metric_buffer.append(data)
 
-        total = len(self._log_buffer) + len(self._req_buffer) + len(self._span_buffer)
+        total = (
+            len(self._log_buffer) + len(self._req_buffer)
+            + len(self._span_buffer) + len(self._metric_buffer)
+        )
         if total >= self.settings.telemetry_batch_size:
             await self._flush_all()
 
@@ -91,8 +102,12 @@ class TelemetryIngestor:
             await self._flush_all()
 
     async def _flush_all(self) -> None:
-        logs, reqs, spans = self._log_buffer, self._req_buffer, self._span_buffer
-        self._log_buffer, self._req_buffer, self._span_buffer = [], [], []
+        logs, reqs, spans, metrics = (
+            self._log_buffer, self._req_buffer, self._span_buffer, self._metric_buffer,
+        )
+        self._log_buffer, self._req_buffer, self._span_buffer, self._metric_buffer = (
+            [], [], [], [],
+        )
         try:
             if logs:
                 await asyncio.to_thread(write_logs, logs)
@@ -103,6 +118,9 @@ class TelemetryIngestor:
             if spans:
                 await asyncio.to_thread(write_spans, spans)
                 logger.info("Flushed %d span events", len(spans))
+            if metrics:
+                await asyncio.to_thread(write_metrics, metrics)
+                logger.info("Flushed %d metric events", len(metrics))
         except Exception as exc:
             logger.error("ClickHouse write failed: %s", exc)
 

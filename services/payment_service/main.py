@@ -10,7 +10,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from obs_platform.telemetry.context import get_trace_id
 from obs_platform.telemetry.kafka_publisher import close_producer
 from obs_platform.telemetry.logging import get_logger, setup_logging
-from obs_platform.telemetry.metrics import PAYMENT_FAILURE, PAYMENT_SUCCESS
+from obs_platform.telemetry.metrics import PAYMENT_FAILURE, PAYMENT_SUCCESS, inc_counter
 from obs_platform.telemetry.middleware import ObservabilityMiddleware, emit_business_log
 from obs_platform.telemetry.tracing import setup_tracing
 from obs_platform.utils.ids import new_id
@@ -66,7 +66,7 @@ async def create_payment(req: PaymentRequest):
     success, failure_reason, sleep_ms = failure_state.process()
 
     if success:
-        PAYMENT_SUCCESS.labels(service=settings.service_name).inc()
+        inc_counter(PAYMENT_SUCCESS, settings.service_name, "payment_success_total")
         await emit_business_log(
             settings.service_name,
             "payment.succeeded",
@@ -85,7 +85,7 @@ async def create_payment(req: PaymentRequest):
             processed_at=utc_now(),
         )
 
-    PAYMENT_FAILURE.labels(service=settings.service_name).inc()
+    inc_counter(PAYMENT_FAILURE, settings.service_name, "payment_failure_total")
     event_name = "payment.provider_timeout" if failure_reason == "provider_timeout" else "payment.failed"
     await emit_business_log(
         settings.service_name,

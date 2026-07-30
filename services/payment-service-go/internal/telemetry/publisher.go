@@ -15,6 +15,7 @@ const (
 	TopicLogs     = "telemetry.logs"
 	TopicRequests = "telemetry.requests"
 	TopicSpans    = "telemetry.spans"
+	TopicMetrics  = "telemetry.metrics"
 )
 
 // Publisher wraps a franz-go client. Produces are asynchronous so the
@@ -61,6 +62,7 @@ func (p *Publisher) publish(topic string, payload any) {
 func (p *Publisher) PublishLog(event LogEvent)         { p.publish(TopicLogs, event) }
 func (p *Publisher) PublishRequest(event RequestEvent) { p.publish(TopicRequests, event) }
 func (p *Publisher) PublishSpan(event SpanEvent)       { p.publish(TopicSpans, event) }
+func (p *Publisher) PublishMetric(event MetricEvent)   { p.publish(TopicMetrics, event) }
 
 // Close flushes buffered records and releases the client.
 func (p *Publisher) Close(ctx context.Context) {

@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	"strconv"
 	"time"
 
 	"google.golang.org/grpc"
@@ -75,6 +77,26 @@ func TelemetryUnaryInterceptor(serviceName string, pub *telemetry.Publisher) grp
 		spanEvent.DurationMS = latencyMS
 		spanEvent.StatusCode = spanStatus
 		pub.PublishSpan(spanEvent)
+
+		statusCode := 200
+		if err != nil {
+			statusCode = 500
+		}
+		labels, _ := json.Marshal(map[string]string{
+			"method": "GRPC",
+			"route":  info.FullMethod,
+			"status": strconv.Itoa(statusCode),
+		})
+		pub.PublishMetric(telemetry.NewMetricEvent(
+			serviceName, "http_requests_total", "counter", 1.0, string(labels),
+		))
+		pub.PublishMetric(telemetry.NewMetricEvent(
+			serviceName,
+			"http_request_duration_seconds",
+			"histogram",
+			latencyMS/1000.0,
+			string(labels),
+		))
 
 		return resp, err
 	}

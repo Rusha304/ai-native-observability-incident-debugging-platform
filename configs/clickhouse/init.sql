@@ -62,6 +62,22 @@ ENGINE = MergeTree
 PARTITION BY toYYYYMMDD(timestamp)
 ORDER BY (timestamp, trace_id, service_name);
 
+CREATE TABLE IF NOT EXISTS observability.metric_events
+(
+    id String,
+    timestamp DateTime64(3),
+    service_name LowCardinality(String),
+    metric_name LowCardinality(String),
+    metric_type LowCardinality(String),
+    value Float64,
+    labels_json String,
+    trace_id String,
+    span_id String
+)
+ENGINE = MergeTree
+PARTITION BY toYYYYMMDD(timestamp)
+ORDER BY (timestamp, service_name, metric_name);
+
 CREATE TABLE IF NOT EXISTS observability.anomalies
 (
     event_id String,

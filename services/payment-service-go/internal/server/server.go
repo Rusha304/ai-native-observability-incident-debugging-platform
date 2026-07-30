@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -51,6 +52,7 @@ func (s *PaymentServer) ProcessPayment(
 
 	if ok {
 		paymentSuccess.WithLabelValues(s.ServiceName).Inc()
+		s.publishCounter("payment_success_total", 1.0)
 		s.emitBusinessLog("payment.succeeded", "Payment succeeded", "info", req, paymentID, traceID, sleepMS)
 		return &paymentv1.ProcessPaymentResponse{
 			PaymentId:   paymentID,
@@ -62,6 +64,7 @@ func (s *PaymentServer) ProcessPayment(
 	}
 
 	paymentFailure.WithLabelValues(s.ServiceName).Inc()
+	s.publishCounter("payment_failure_total", 1.0)
 	eventName := "payment.failed"
 	if reason == "provider_timeout" {
 		eventName = "payment.provider_timeout"
@@ -105,6 +108,13 @@ func (s *PaymentServer) HealthCheck(
 	ctx context.Context, _ *paymentv1.HealthCheckRequest,
 ) (*paymentv1.HealthCheckResponse, error) {
 	return &paymentv1.HealthCheckResponse{Status: "healthy", Service: s.ServiceName}, nil
+}
+
+func (s *PaymentServer) publishCounter(metricName string, value float64) {
+	labels, _ := json.Marshal(map[string]string{"service": s.ServiceName})
+	s.Publisher.PublishMetric(telemetry.NewMetricEvent(
+		s.ServiceName, metricName, "counter", value, string(labels),
+	))
 }
 
 func (s *PaymentServer) emitBusinessLog(

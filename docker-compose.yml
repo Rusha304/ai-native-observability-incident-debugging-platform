@@ -119,6 +119,8 @@ services:
     depends_on:
       redpanda:
         condition: service_healthy
+      clickhouse:
+        condition: service_healthy
 
   jaeger:
     image: jaegertracing/all-in-one:1.53

@@ -84,3 +84,22 @@ def write_spans(rows: list[dict[str, Any]]) -> None:
             "attributes_json": r.get("attributes_json", "{}"),
         })
     retry_sync(lambda: insert_rows("span_events", prepared))
+
+
+def write_metrics(rows: list[dict[str, Any]]) -> None:
+    if not rows:
+        return
+    prepared = []
+    for r in rows:
+        prepared.append({
+            "id": r.get("id", ""),
+            "timestamp": _parse_ts(r.get("timestamp")),
+            "service_name": r.get("service_name", ""),
+            "metric_name": r.get("metric_name", ""),
+            "metric_type": r.get("metric_type", "counter"),
+            "value": float(r.get("value", 0)),
+            "labels_json": r.get("labels_json", "{}"),
+            "trace_id": r.get("trace_id", ""),
+            "span_id": r.get("span_id", ""),
+        })
+    retry_sync(lambda: insert_rows("metric_events", prepared))

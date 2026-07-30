@@ -60,6 +60,18 @@ type SpanEvent struct {
 	AttributesJSON string  `json:"attributes_json"`
 }
 
+type MetricEvent struct {
+	ID          string  `json:"id"`
+	Timestamp   string  `json:"timestamp"`
+	ServiceName string  `json:"service_name"`
+	MetricName  string  `json:"metric_name"`
+	MetricType  string  `json:"metric_type"`
+	Value       float64 `json:"value"`
+	LabelsJSON  string  `json:"labels_json"`
+	TraceID     string  `json:"trace_id"`
+	SpanID      string  `json:"span_id"`
+}
+
 // NewID mirrors obs_platform/utils/ids.py: prefix + 32 hex chars.
 func NewID(prefix string) string {
 	buf := make([]byte, 16)
@@ -101,5 +113,17 @@ func NewSpanEvent(service string) SpanEvent {
 		ServiceName:    service,
 		StatusCode:     "OK",
 		AttributesJSON: "{}",
+	}
+}
+
+func NewMetricEvent(service, name, metricType string, value float64, labelsJSON string) MetricEvent {
+	return MetricEvent{
+		ID:          NewID("met_"),
+		Timestamp:   Now(),
+		ServiceName: service,
+		MetricName:  name,
+		MetricType:  metricType,
+		Value:       value,
+		LabelsJSON:  labelsJSON,
 	}
 }

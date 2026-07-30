@@ -11,7 +11,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from obs_platform.telemetry.context import get_trace_id
 from obs_platform.telemetry.kafka_publisher import close_producer
 from obs_platform.telemetry.logging import get_logger, setup_logging
-from obs_platform.telemetry.metrics import NOTIFICATION_FAILURE, NOTIFICATION_SUCCESS
+from obs_platform.telemetry.metrics import NOTIFICATION_FAILURE, NOTIFICATION_SUCCESS, inc_counter
 from obs_platform.telemetry.middleware import ObservabilityMiddleware, emit_business_log
 from obs_platform.telemetry.tracing import setup_tracing
 from obs_platform.utils.ids import new_id
@@ -62,7 +62,7 @@ async def send_notification(req: NotificationRequest):
     await asyncio.sleep(delay_ms / 1000)
 
     if _rng.random() < 0.02:
-        NOTIFICATION_FAILURE.labels(service=settings.service_name).inc()
+        inc_counter(NOTIFICATION_FAILURE, settings.service_name, "notification_failure_total")
         await emit_business_log(
             settings.service_name,
             "notification.failed",
@@ -80,7 +80,7 @@ async def send_notification(req: NotificationRequest):
             failure_reason="delivery_failed",
         )
 
-    NOTIFICATION_SUCCESS.labels(service=settings.service_name).inc()
+    inc_counter(NOTIFICATION_SUCCESS, settings.service_name, "notification_success_total")
     await emit_business_log(
         settings.service_name,
         "notification.sent",

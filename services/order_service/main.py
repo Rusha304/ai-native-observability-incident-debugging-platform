@@ -10,7 +10,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from obs_platform.telemetry.context import get_trace_id
 from obs_platform.telemetry.kafka_publisher import close_producer
 from obs_platform.telemetry.logging import get_logger, setup_logging
-from obs_platform.telemetry.metrics import ORDER_FAILURE, ORDER_SUCCESS
+from obs_platform.telemetry.metrics import ORDER_FAILURE, ORDER_SUCCESS, inc_counter
 from obs_platform.telemetry.middleware import ObservabilityMiddleware, emit_business_log
 from obs_platform.telemetry.tracing import setup_tracing
 from obs_platform.utils.ids import new_id
@@ -80,7 +80,7 @@ async def create_order(req: CreateOrderRequest):
             order_id, req.user_id, req.amount, req.currency, timeout
         )
     except PaymentCallTimeout:
-        ORDER_FAILURE.labels(service=settings.service_name).inc()
+        inc_counter(ORDER_FAILURE, settings.service_name, "order_failure_total")
         await emit_business_log(
             settings.service_name,
             "order.payment_failed",
@@ -100,7 +100,7 @@ async def create_order(req: CreateOrderRequest):
         _orders[order_id] = resp
         return resp
     except PaymentCallError as exc:
-        ORDER_FAILURE.labels(service=settings.service_name).inc()
+        inc_counter(ORDER_FAILURE, settings.service_name, "order_failure_total")
         await emit_business_log(
             settings.service_name,
             "order.payment_failed",
@@ -121,7 +121,7 @@ async def create_order(req: CreateOrderRequest):
         return resp
 
     if payment_data.get("status") != "succeeded":
-        ORDER_FAILURE.labels(service=settings.service_name).inc()
+        inc_counter(ORDER_FAILURE, settings.service_name, "order_failure_total")
         await emit_business_log(
             settings.service_name,
             "order.payment_failed",
@@ -144,7 +144,7 @@ async def create_order(req: CreateOrderRequest):
         return resp
 
     payment_id = payment_data["payment_id"]
-    ORDER_SUCCESS.labels(service=settings.service_name).inc()
+    inc_counter(ORDER_SUCCESS, settings.service_name, "order_success_total")
     await emit_business_log(
         settings.service_name,
         "order.payment_succeeded",

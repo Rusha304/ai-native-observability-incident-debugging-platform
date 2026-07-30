@@ -24,6 +24,7 @@ dependencies = [
     "prometheus-client>=0.19.0",
     "prometheus-fastapi-instrumentator>=6.1.0",
     "aiokafka>=0.10.0",
+    "python-snappy>=0.7.0",
     "clickhouse-connect>=0.7.0",
     "qdrant-client>=1.7.0",
     "grpcio>=1.60.0",
@@ -47,6 +48,7 @@ ml = [
 dev = [
     "pytest>=7.4.0",
     "pytest-asyncio>=0.23.0",
+    "pytest-timeout>=2.2.0",
     "ruff>=0.1.0",
     "locust>=2.20.0",
     "grpcio-tools>=1.60.0",
@@ -60,6 +62,9 @@ include = ["obs_platform*", "services*", "workers*", "ml*"]
 asyncio_mode = "auto"
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "slow: optional integration tests (e.g. DistilBERT model load)",
+]
 
 [tool.ruff]
 line-length = 100

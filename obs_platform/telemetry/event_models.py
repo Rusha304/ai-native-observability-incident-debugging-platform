@@ -59,6 +59,18 @@ class SpanEvent(BaseModel):
     attributes_json: str = "{}"
 
 
+class MetricEvent(BaseModel):
+    id: str = Field(default_factory=lambda: new_id("met_"))
+    timestamp: datetime = Field(default_factory=utc_now)
+    service_name: str
+    metric_name: str
+    metric_type: str = "counter"
+    value: float = 0.0
+    labels_json: str = "{}"
+    trace_id: str = ""
+    span_id: str = ""
+
+
 class AnomalyEvent(BaseModel):
     event_id: str = Field(default_factory=lambda: new_id("anom_"))
     timestamp: datetime = Field(default_factory=utc_now)

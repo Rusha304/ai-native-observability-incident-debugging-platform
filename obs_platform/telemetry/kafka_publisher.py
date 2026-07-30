@@ -8,13 +8,20 @@ from typing import Any
 from aiokafka import AIOKafkaProducer
 
 from obs_platform.config import get_settings
-from obs_platform.telemetry.event_models import LogEvent, RequestEvent, SpanEvent, event_to_dict
+from obs_platform.telemetry.event_models import (
+    LogEvent,
+    MetricEvent,
+    RequestEvent,
+    SpanEvent,
+    event_to_dict,
+)
 
 logger = logging.getLogger(__name__)
 
 TOPIC_LOGS = "telemetry.logs"
 TOPIC_REQUESTS = "telemetry.requests"
 TOPIC_SPANS = "telemetry.spans"
+TOPIC_METRICS = "telemetry.metrics"
 TOPIC_DEADLETTER = "telemetry.deadletter"
 TOPIC_ANOMALIES = "anomaly.events"
 
@@ -65,6 +72,10 @@ async def publish_request(event: RequestEvent) -> bool:
 
 async def publish_span(event: SpanEvent) -> bool:
     return await publish(TOPIC_SPANS, event_to_dict(event))
+
+
+async def publish_metric(event: MetricEvent) -> bool:
+    return await publish(TOPIC_METRICS, event_to_dict(event))
 
 
 async def publish_deadletter(raw: str, error: str) -> bool:

@@ -24,11 +24,26 @@ One API + UI:
 FastAPI Request
   → ObservabilityMiddleware (log + metrics + Kafka publish)
   → Business logic events (order.created, payment.succeeded, etc.)
-  → Redpanda topics: telemetry.logs, telemetry.requests, telemetry.spans
+  → Redpanda topics: telemetry.logs, telemetry.requests, telemetry.spans, telemetry.metrics
   → telemetry-ingestor batches → ClickHouse tables
   → anomaly-detector reads ClickHouse → anomalies table
   → incident-assistant queries ClickHouse + Qdrant → structured answer
 ```
+
+### Metrics Dual-Write
+
+`record_request()` in `obs_platform/telemetry/metrics.py` updates Prometheus counters/histograms
+**and** publishes `MetricEvent` records to the `telemetry.metrics` Redpanda topic. The
+telemetry-ingestor consumes this topic and batch-writes rows into the `metric_events` ClickHouse
+table, enabling historical metric queries alongside logs and spans.
+
+### OTel Traces → ClickHouse
+
+The OTel Collector (contrib image) is configured with a `clickhouse` exporter that writes trace
+spans directly into ClickHouse (`observability.otel_traces`, auto-created by the exporter). This
+provides a second trace storage path alongside the custom span events written by the
+telemetry-ingestor. Configuration lives in `configs/otel-collector-config.yml`; the collector
+depends on both Redpanda and ClickHouse in `docker-compose.yml`.
 
 ## Kafka Topics
 
@@ -37,6 +52,7 @@ FastAPI Request
 | telemetry.logs | Structured log events |
 | telemetry.requests | HTTP request events with latency |
 | telemetry.spans | Distributed span events |
+| telemetry.metrics | Counter and histogram metric snapshots |
 | telemetry.deadletter | Malformed messages |
 | anomaly.events | Detected anomalies (optional publish) |
 
@@ -44,7 +60,7 @@ FastAPI Request
 
 Database: `observability`
 
-Tables: `logs`, `request_events`, `span_events`, `anomalies`, `assistant_questions`
+Tables: `logs`, `request_events`, `span_events`, `metric_events`, `anomalies`, `assistant_questions`, `otel_traces` (auto-created by the OTel Collector clickhouse exporter)
 
 See `configs/clickhouse/init.sql`.
 

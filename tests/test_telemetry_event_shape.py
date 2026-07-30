@@ -1,6 +1,6 @@
 """Tests for telemetry event shape."""
 
-from obs_platform.telemetry.event_models import LogEvent, RequestEvent, SpanEvent
+from obs_platform.telemetry.event_models import LogEvent, MetricEvent, RequestEvent, SpanEvent
 
 
 def test_log_event_required_fields():
@@ -47,3 +47,20 @@ def test_span_event_has_trace_and_span_ids():
     data = event.model_dump()
     assert data["trace_id"] == "trace123"
     assert data["span_id"] == "span789"
+
+
+def test_metric_event_required_fields():
+    event = MetricEvent(
+        service_name="order-service",
+        metric_name="order_success_total",
+        metric_type="counter",
+        value=1.0,
+        labels_json='{"service":"order-service"}',
+        trace_id="trace123",
+        span_id="span789",
+    )
+    data = event.model_dump()
+    assert data["metric_name"] == "order_success_total"
+    assert data["metric_type"] == "counter"
+    assert data["value"] == 1.0
+    assert data["id"].startswith("met_")
