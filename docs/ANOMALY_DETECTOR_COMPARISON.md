@@ -27,9 +27,11 @@ mlflow ui                                # browse runs
 
 ## Results
 
+Evaluation artifact: [`benchmarks/ml/anomaly_detector_comparison.json`](../benchmarks/ml/anomaly_detector_comparison.json)
+
 | Detector | Scenario | Precision | Recall | F1 |
 |----------|----------|-----------|--------|-----|
-| z-score | latency_spike | 0.481 | 0.245 | 0.325 |
+| z-score | latency_spike | 0.482 | 0.245 | 0.325 |
 | z-score | error_burst | 0.705 | 1.000 | 0.827 |
 | z-score | intermittent_fault | 0.676 | 0.893 | 0.769 |
 | z-score | **macro avg** | | | **0.640** |
@@ -38,9 +40,11 @@ mlflow ui                                # browse runs
 | Isolation Forest | intermittent_fault | 0.667 | 1.000 | 0.800 |
 | Isolation Forest | **macro avg** | | | **0.816** |
 | Prophet | latency_spike | 1.000 | 1.000 | 1.000 |
-| Prophet | error_burst | 0.205 | 1.000 | 0.340 |
-| Prophet | intermittent_fault | 0.933 | 1.000 | 0.966 |
-| Prophet | **macro avg** | | | **0.768** |
+| Prophet | error_burst | 0.219 | 1.000 | 0.360 |
+| Prophet | intermittent_fault | 0.903 | 1.000 | 0.949 |
+| Prophet | **macro avg** | | | **0.770** |
+
+> Full per-scenario metrics (including fit/predict timing) are in the JSON artifact above.
 
 ## What the failures taught us
 
