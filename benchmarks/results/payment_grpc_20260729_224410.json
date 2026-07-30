@@ -1,0 +1,73 @@
+{
+    "metrics": {
+        "data_sent": {
+            "count": 14052421,
+            "rate": 312179.96791476116
+        },
+        "data_received": {
+            "count": 9407214,
+            "rate": 208984.89766904165
+        },
+        "iteration_duration": {
+            "avg": 21.960120750374816,
+            "min": 0.645167,
+            "med": 11.502334,
+            "max": 1150.008042,
+            "p(90)": 36.134125,
+            "p(95)": 50.55593749999999
+        },
+        "iterations": {
+            "count": 100751,
+            "rate": 2238.222434937019
+        },
+        "vus": {
+            "value": 50,
+            "min": 50,
+            "max": 50
+        },
+        "vus_max": {
+            "value": 50,
+            "min": 50,
+            "max": 50
+        },
+        "grpc_req_duration": {
+            "max": 507.934958,
+            "p(90)": 0.8267746000000001,
+            "p(95)": 1.1832954999999992,
+            "avg": 1.021407041741362,
+            "min": 0.050542,
+            "med": 0.27275,
+            "thresholds": {
+                "p(95)<100": false,
+                "p(99)<200": false
+            }
+        },
+        "checks": {
+            "fails": 0,
+            "passes": 90366,
+            "value": 1
+        }
+    },
+    "root_group": {
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+                "status OK": {
+                    "path": "::status OK",
+                    "id": "8f59c0efd244e6b5c27a2bbb17f839cf",
+                    "passes": 45183,
+                    "fails": 0,
+                    "name": "status OK"
+                },
+                "payment succeeded": {
+                    "passes": 45183,
+                    "fails": 0,
+                    "name": "payment succeeded",
+                    "path": "::payment succeeded",
+                    "id": "ff080a3434516df6ba582fc27f3d7480"
+                }
+            },
+        "name": ""
+    }
+}

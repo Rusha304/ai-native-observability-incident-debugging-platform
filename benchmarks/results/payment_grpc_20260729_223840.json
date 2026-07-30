@@ -1,0 +1,73 @@
+{
+    "metrics": {
+        "vus_max": {
+            "min": 30,
+            "max": 30,
+            "value": 30
+        },
+        "grpc_req_duration": {
+            "med": 50.08675,
+            "max": 81.577875,
+            "p(90)": 74.1078045,
+            "p(95)": 77.0970022,
+            "avg": 50.24513567073477,
+            "min": 20.18675,
+            "thresholds": {
+                "p(99)<200": false,
+                "p(95)<100": false
+            }
+        },
+        "checks": {
+            "passes": 29660,
+            "fails": 0,
+            "value": 1
+        },
+        "data_sent": {
+            "count": 4599905,
+            "rate": 152911.96772613248
+        },
+        "data_received": {
+            "count": 3078166,
+            "rate": 102325.68282337967
+        },
+        "iteration_duration": {
+            "med": 60.6107495,
+            "max": 92.703333,
+            "p(90)": 84.5985503,
+            "p(95)": 87.57508544999999,
+            "avg": 60.74544960222512,
+            "min": 30.481584
+        },
+        "iterations": {
+            "count": 14830,
+            "rate": 492.9850684695759
+        },
+        "vus": {
+            "value": 30,
+            "min": 30,
+            "max": 30
+        }
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+                "status OK": {
+                    "name": "status OK",
+                    "path": "::status OK",
+                    "id": "8f59c0efd244e6b5c27a2bbb17f839cf",
+                    "passes": 14830,
+                    "fails": 0
+                },
+                "payment succeeded": {
+                    "name": "payment succeeded",
+                    "path": "::payment succeeded",
+                    "id": "ff080a3434516df6ba582fc27f3d7480",
+                    "passes": 14830,
+                    "fails": 0
+                }
+            }
+    }
+}

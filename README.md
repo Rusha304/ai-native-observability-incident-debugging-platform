@@ -58,10 +58,16 @@ The platform includes:
 | ------------------------ | -----: | ---------------------------------------------------------------------------------- |
 | `order-service`          | `8001` | Accepts order requests and coordinates payment (gRPC) and notification calls       |
 | `payment-service` (Go)   | `50051` gRPC, `8002` HTTP | Payment processing over gRPC; HTTP for health/metrics/failure-mode admin |
-| `payment-service` (Python) | `8002` | Original REST implementation, kept for the gRPC-vs-REST benchmark and as fallback |
+| `payment-service` (Python) | `8002` | Original OTel-instrumented REST implementation, kept as the baseline for gRPC-vs-REST comparisons and as a fallback (`PAYMENT_TRANSPORT=http`) |
 | `notification-service`   | `8003` | Simulates downstream notification delivery                                         |
 | `incident-assistant-api` | `8004` | RAG assistant: classifies incidents, retrieves evidence, suggests root causes      |
 | `streamlit-dashboard`    | `8501` | Local dashboard for demo controls, recent logs, anomalies, and assistant responses |
+
+The default runtime routes order-service payment calls to the **Go gRPC payment service** for
+lower latency. The **Python payment service** (`services/payment_service/`) remains as the
+OTel-instrumented REST baseline — set `PAYMENT_TRANSPORT=http` in `.env` to route traffic through
+it instead, which is useful for REST-vs-gRPC latency comparisons and for running without a compiled
+Go binary.
 
 ---
 

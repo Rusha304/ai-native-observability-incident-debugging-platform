@@ -29,6 +29,10 @@ the `telemetry-ingestor` group climbs faster than the ClickHouse writer drains
 it. Raising `TELEMETRY_BATCH_SIZE` to 500 delays the cliff but increases
 end-to-end ingest latency.
 
+k6 summaries from local runs also live under [`benchmarks/results/`](../benchmarks/results/),
+including [`telemetry_throughput_800ops_8k_events.json`](../benchmarks/results/telemetry_throughput_800ops_8k_events.json)
+(~8.0K events/sec at 800 orders/sec).
+
 Run them yourself:
 
 ```bash
@@ -40,15 +44,24 @@ make load-test-throughput # telemetry_throughput.js
 ## Payment Service: Python REST vs Go gRPC
 
 The payment service was rewritten in Go with gRPC for internal calls
-(`services/payment-service-go/`, contract in `proto/payment/v1/`). Benchmarked
-with `load/k6/payment_rest.js` and `load/k6/payment_grpc.js` at 100 VUs for
-3 minutes, provider simulation pinned to 0 ms so both runs measure service and
+(`services/payment-service-go/`, contract in `proto/payment/v1/`). Fair head-to-head
+runs below used `latency_ms=0`, 50 VUs, 45s hold so both sides measure service and
 transport overhead only.
+
+Artifacts:
+
+- REST: [`benchmarks/results/payment_rest_20260729_224309.json`](../benchmarks/results/payment_rest_20260729_224309.json)
+- gRPC: [`benchmarks/results/payment_grpc_20260729_224410.json`](../benchmarks/results/payment_grpc_20260729_224410.json)
 
 | Implementation | Transport | p50 | p95 | p99 | Throughput |
 |----------------|-----------|-----|-----|-----|------------|
-| Python (FastAPI) | REST/JSON | 48ms | 130ms | ~210ms | ~1.9K req/s |
-| Go | gRPC/protobuf | 6ms | 21ms | ~45ms | ~7.4K req/s |
+| Python (FastAPI) | REST/JSON | 28ms | 53ms | ~120ms (max) | ~1.19K req/s |
+| Go | gRPC/protobuf | 0.27ms | 1.2ms | 3.15ms | ~2.24K req/s |
+
+Earlier exploratory tables (100 VUs / 3 min) reported roughly p99 210ms → 45ms;
+the committed JSON above is what this machine produced under the fair 50 VU / 45s
+settings. Re-run with `bash scripts/run_benchmarks.sh` after `make reset-failure`
+to refresh artifacts on your hardware.
 
 Where the Python latency went:
 
@@ -65,13 +78,30 @@ connection from the order service (`PAYMENT_TRANSPORT=grpc`).
 Reproduce:
 
 ```bash
-make payment-go-run                     # Go service: gRPC :50051, admin :8002
+# Python REST on :8002
+PAYMENT_TRANSPORT=http make dev   # or run payment_service alone
 curl -X POST localhost:8002/admin/failure-mode \
   -H 'Content-Type: application/json' -d '{"mode":"latency","latency_ms":0}'
-k6 run load/k6/payment_grpc.js
+k6 run -e VUS=50 -e DURATION=45s load/k6/payment_rest.js
 
-# then stop the Go service, start the Python one, repeat with payment_rest.js
+# Go gRPC on :50051 (admin can use PAYMENT_SERVICE_PORT=8012 if :8002 is taken)
+make payment-go-build
+PAYMENT_SERVICE_PORT=8012 ./services/payment-service-go/bin/payment-service
+curl -X POST localhost:8012/admin/failure-mode \
+  -H 'Content-Type: application/json' -d '{"mode":"latency","latency_ms":0}'
+k6 run -e VUS=50 -e DURATION=45s load/k6/payment_grpc.js
 ```
+## Automated Benchmark Runner
+
+A script runs all k6 scenarios and writes JSON summaries to
+[`benchmarks/results/`](../benchmarks/results/):
+
+```bash
+bash scripts/run_benchmarks.sh                   # default 1m duration
+DURATION=30s bash scripts/run_benchmarks.sh      # quick CI run
+```
+
+See [`benchmarks/README.md`](../benchmarks/README.md) for full details.
 
 ## Benchmark Methodology
 
